@@ -14,17 +14,17 @@ dotenv.config();
 const app  = express();
 const PORT = process.env.PORT || 5000;
 
-// ── Middleware ────────────────────────────────────────────────────────────────
+// ── CORS — allow all origins ──────────────────────────────────────────────────
 app.use(cors({
-  origin: [
-    'https://organic-universe.netlify.app',
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'http://localhost:5174',
-    'http://localhost:4173',
-  ],
-  credentials: true,
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: false,
 }));
+
+// Handle preflight requests
+app.options('*', cors());
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -40,14 +40,12 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString(),
     db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-    version: '3.0.0',
   });
 });
 
-// ── Seed default data ─────────────────────────────────────────────────────────
+// ── Seed defaults ─────────────────────────────────────────────────────────────
 async function seedDefaults() {
   try {
-    // Admin
     const adminExists = await Admin.findOne({ username: process.env.ADMIN_USERNAME || 'admin' });
     if (!adminExists) {
       await Admin.create({
@@ -58,14 +56,13 @@ async function seedDefaults() {
       console.log('✅ Default admin created  →  admin / organic2024');
     }
 
-    // Services
     const svcCount = await Service.countDocuments();
     if (svcCount === 0) {
       await Service.insertMany([
-        { title:'Organic Certification',      desc:'Complete end-to-end certification support for NPOP, USDA NOP, EU Organic and more.', status:'active', inquiries:0, order:1 },
-        { title:'Compliance Management',      desc:'Ongoing compliance support to maintain your organic certification seamlessly.',       status:'active', inquiries:0, order:2 },
-        { title:'Food Processing Consultancy',desc:'End-to-end food processing solutions with 25+ years of industry expertise.',          status:'active', inquiries:0, order:3 },
-        { title:'Appeals & Legal Support',    desc:'Expert guidance through non-compliance situations, suspensions and reinstatements.',  status:'active', inquiries:0, order:4 },
+        { title:'Organic Certification',      desc:'Complete end-to-end certification support.', status:'active', inquiries:0, order:1 },
+        { title:'Compliance Management',      desc:'Ongoing compliance support.',                status:'active', inquiries:0, order:2 },
+        { title:'Food Processing Consultancy',desc:'End-to-end food processing solutions.',      status:'active', inquiries:0, order:3 },
+        { title:'Appeals & Legal Support',    desc:'Expert guidance through non-compliance.',    status:'active', inquiries:0, order:4 },
       ]);
       console.log('✅ Default services seeded');
     }
@@ -77,16 +74,14 @@ async function seedDefaults() {
 // ── Connect & start ───────────────────────────────────────────────────────────
 mongoose.connect(process.env.MONGODB_URI)
   .then(async () => {
-    console.log('✅ MongoDB connected →', process.env.MONGODB_URI?.split('@').pop() || 'local');
+    console.log('✅ MongoDB connected');
     await seedDefaults();
     app.listen(PORT, () => {
-      console.log(`\n🌿 Organic Universe API running`);
-      console.log(`   http://localhost:${PORT}/api/health\n`);
+      console.log(`✅ Server running on port ${PORT}`);
     });
   })
   .catch(err => {
-    console.error('\n❌ MongoDB connection failed:', err.message);
-    console.error('   Set MONGODB_URI in organic-universe-backend/.env\n');
+    console.error('❌ MongoDB connection failed:', err.message);
     process.exit(1);
   });
 
